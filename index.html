@@ -145,7 +145,7 @@ ol{list-style:none;margin:0;padding:4px 14px;background:var(--paper);border-radi
 #lobby{position:fixed;inset:0;background:rgba(4,38,35,.86);display:grid;place-items:center;padding:16px;z-index:9;animation:fade .25s}#lobby[hidden],#watch[hidden],#won[hidden]{display:none}#lobby>div{width:100%;max-width:400px;max-height:100%;overflow-y:auto;background:var(--cream);border-radius:24px;padding:18px 18px 14px;text-align:center}#lobby h2{font:700 30px/1 Fraunces,serif;color:var(--red)}#lobby h3{margin:14px 0 8px;font:700 16px/1 "DM Sans",sans-serif}#lobby p{margin:8px 6px 14px;line-height:1.35;text-wrap:balance}#stage{display:block;width:100%;aspect-ratio:300/156;border-radius:14px}
 #swatch{display:flex;justify-content:space-between;max-width:320px;margin:0 auto 16px}#swatch button{width:44px;height:44px;border-radius:12px;border:3px solid var(--cream);box-shadow:0 0 0 1.5px #DCD3BA}#swatch [aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}#swatch :disabled{opacity:.22}#go2:disabled{opacity:.55}#leave{height:44px;margin-top:8px;padding:0 16px;font-weight:700;text-decoration:underline;text-underline-offset:3px}#lobby .small{margin:2px 6px 0;font-size:13px;color:var(--mute)}
 @media(max-height:620px){#stage{aspect-ratio:300/156;width:76%;margin:0 auto}#won h2{font-size:30px}#wy{display:none}#lobby p{margin:6px 6px 8px}#lobby h3{margin:9px 0 6px}#swatch{margin-bottom:10px}}
-</style></head><body>
+</style><link rel="stylesheet" href="board.css"></head><body>
 <canvas id="cv" aria-hidden="true"></canvas>
 <main class="col">
  <section id="title"><button class="ic snd" id="tsnd" aria-label="Sound"></button><button class="ic" id="info" aria-label="How it works">?</button><button class="pill" id="pace" hidden><span></span></button>

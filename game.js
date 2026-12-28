@@ -131,7 +131,7 @@ const SAY={low:'Crowd-pleaser.',mid:'Good taste.',high:'Deep cut!',ten:'PERFECT 
 const word=r=>r===10?SAY.ten:r>=8?SAY.high:r>=4?SAY.mid:SAY.low;       // #1 to #3, #4 to #7, #8 and #9, #10
 // Every guess of a daily, kept on the device, so that #10 answers or climbs to shelf 10 can be counted later: the list, the rank (0 for a miss), its name on the list, what was typed.
 let trail=[];
-function keepDay(){const l=store.get('log',[]).filter(d=>d.day!==dayKey);l.push({day:dayKey,n,pts,trail});store.set('log',l)}
+function keepDay(){window.Board?.keep();const l=store.get('log',[]).filter(d=>d.day!==dayKey);l.push({day:dayKey,n,pts,trail});store.set('log',l)}
 let here={n:0,t:0};                                   // the shelf wearing the big plate, and when he landed on it
 let show1=null;                                        // {r shown, rank, label, k pop, gone 0..1, ray 0..1}
 async function reveal(rank,label,gain,id){
@@ -222,7 +222,7 @@ function ask(list){
   setTyped('');$('dock').classList.remove('off');due=Date.now()+limit*1000+600;left=limit;bobAt=0;busy=false;plate('');H.look=[0,-.7];H.lid=0;
   say(`Shelf ${n}. Name anything in the top 10: ${cur.title}`)}
 async function start(day,from=0){
-  wake();raceOff();fallen=fallen.filter(f=>!f.practice);practice=from>0;show1=null;H.gold=0;isDaily=day===true;save=true;tried=[];if(isDaily){dayKey=dayNo();deck=dailyLists(dayKey);countDay()}const id=++run;const far=Math.abs(cam.y-Y(from))+Math.abs(cam.off);
+  wake();raceOff();fallen=fallen.filter(f=>!f.practice);practice=from>0;show1=null;H.gold=0;isDaily=day===true;save=true;tried=[];if(isDaily){dayKey=dayNo();deck=dailyLists(dayKey);countDay();window.Board?.begin(dayKey)}const id=++run;const far=Math.abs(cam.y-Y(from))+Math.abs(cam.off);
   phase='play';fell=0;n=from;pts=0;hist=[];used=[];trail=[];typed='';last=null;busy=true;tw=[];floats=[];cam.off=0;
   show('play');hud();$('dock').classList.add('off');$('card').classList.add('go');$('tier').hidden=true;awakeUp(n);
   scoot();Object.assign(H,{x:landing(n),rot:0,sx:1,sy:1,cr:0,sit:0,air:1,armL:1,armR:1,mouth:.8,open:1,lid:0,sweat:0,look:[0,.6],show:0,sc:.94,tier:tierOf(n)});
@@ -246,11 +246,11 @@ async function submit(force){
   if(spent(m.hit||m.maybe)){                              // one name can cover two entries, so look for an unused one before saying no
     const e=cur.e.find(e=>!spent(e)&&[e[1],...e[2]].some(s=>plain(s)===plain(g)));if(!e)return refuse((m.hit||m.maybe)[1]);m={hit:e}}
   if(m.maybe&&!submit.skip){busy=true;$('ask').hidden=false;$('ask').firstElementChild.textContent=`Surely you mean ${m.maybe[1]}?`;submit.m=m.maybe;return}
-  submit.skip=false;busy=true;$('ask').hidden=true;if(race)return raceAnswer(m.hit,g);const id=run,h=m.hit;$('card').classList.add('go');trail.push({id:cur.id,r:h?h[0]:0,a:h?h[1]:'',g,...(force?{f:1}:{})});
+  submit.skip=false;busy=true;$('ask').hidden=true;if(race)return raceAnswer(m.hit,g);const id=run,h=m.hit;if(isDaily)window.Board?.note(g,h?h[1]:null);$('card').classList.add('go');trail.push({id:cur.id,r:h?h[0]:0,a:h?h[1]:'',g,...(force?{f:1}:{})});
   if(h&&h[0]<=10){retire(cur,h[1]);await hop(true,h[0],h[1],id);if(id===run)ask()}
   else if(h&&h[0]<=NEAR&&save){save=false;tried.push(h[1]);hist.push(h[0]);hud();await hop('near',h[0],h[1],id);if(id===run)ask(cur)}
   else{last={said:h?h[1]:g,rank:h?h[0]:0};fell=Date.now();$('dock').classList.add('off');await hop(false,0,'',id);if(id===run)finish()}}
-async function timeout(){if(race)return raceLate();busy=true;$('ask').hidden=$('used').hidden=true;last={said:'',rank:0};fell=Date.now();$('card').classList.add('go');$('dock').classList.add('off');const id=run;trail.push({id:cur.id,r:0,a:'',g:'',late:1});floats.push({t:0,x:H.x,y:H.y-150,a:SAY.late,bad:1,sz:27});await slump(id);if(id===run)finish()}
+async function timeout(){if(race)return raceLate();busy=true;if(isDaily)window.Board?.note(null,null);$('ask').hidden=$('used').hidden=true;last={said:'',rank:0};fell=Date.now();$('card').classList.add('go');$('dock').classList.add('off');const id=run;trail.push({id:cur.id,r:0,a:'',g:'',late:1});floats.push({t:0,x:H.x,y:H.y-150,a:SAY.late,bad:1,sz:27});await slump(id);if(id===run)finish()}
 // A tap anywhere once the climb is lost goes straight to the score. The short wait ignores a double tap on Hop.
 let fell=0;
 function skipFall(){if(!fell||phase!=='play'||Date.now()-fell<250)return;run++;tw=[];floats=[];Object.assign(H,{x:clamp(H.x,...roam(n)),y:Y(n),rot:0,sx:1,sy:1,cr:0,air:0});finish()}
@@ -275,7 +275,7 @@ function finish(){
   else if(last.rank)w.append(Object.assign(b,{textContent:last.said}),` is #${last.rank}. So close it hurts.`);
   else w.append(Object.assign(b,{textContent:`“${last.said}”`}),` didn’t make the cut for ${cur.title}.`);
   $('det').open=false;$('list').replaceChildren(...cur.e.filter(e=>e[0]<=10).map(e=>{const li=document.createElement('li'),i=document.createElement('i'),s=document.createElement('span');i.textContent=e[0];s.textContent=e[1];li.append(i,s);if(gone(cur).includes(e[1])){const u=document.createElement('em');u.textContent='used';li.append(u)}return li}));
-  show('over');say(`Game over on shelf ${n} with ${pts} points. ${line}`)}
+  show('over');say(`Game over on shelf ${n} with ${pts} points. ${line}`);if(isDaily)window.Board?.over()}
 function row(c,place,me){const r=document.createElement('span'),el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};r.className='row'+(me?' me':c?'':' none');
   r.append(el('i',place),el('b',c?`Shelf ${c.n}`:''),el('em',c&&c.t&&!me?new Date(c.t).toLocaleDateString('en-US',{day:'numeric',month:'short'}):me?'Just now':''),el('strong',c&&c.pts?c.pts.toLocaleString('en-US'):''));if(c&&c.pts)r.lastChild.append(' ',el('small','points'));return r}
 
@@ -318,7 +318,7 @@ function opts(){const pl={30:'30 sec',15:'15 sec',fast:'Speeds up'}[pace];$('pac
 $('on').onclick=()=>climbOn?.();$('tshare').onclick=()=>openShare({n,pts,hist,isDaily,alive:true,x:H.x,best:!practice&&best.n>0&&n>best.n,day:dayKey});
 $('pace').onclick=()=>{const o=['30','15','fast'];pace=o[(o.indexOf(pace)+1)%3];store.set('pace',pace);opts();wake();fx.key();$('pace').blur()};
 // the ladder of ranks, with a mockup-only way to jump just below each one
-function tab(ranks){$('tboard').setAttribute('aria-pressed',!ranks);$('tranks').setAttribute('aria-pressed',ranks);$('board').hidden=ranks;$('rankbox').hidden=!ranks}
+function tab(ranks){window.Board?.tab();$('tboard').setAttribute('aria-pressed',!ranks);$('tranks').setAttribute('aria-pressed',ranks);$('board').hidden=ranks;$('rankbox').hidden=!ranks}
 function openBoard(mine){$('board').replaceChildren(...Array.from({length:10},(_,i)=>row(tops[i],i+1,!!mine&&tops[i]===mine)));openRanks();tab(false);$('board').querySelector('.me')?.scrollIntoView({block:'center'})}
 $('tboard').onclick=()=>tab(false);$('tranks').onclick=()=>tab(true);
 $('ranks').onclick=()=>{openBoard();tab(!tops.length)};
@@ -567,7 +567,7 @@ async function card(){const{n,pts,hist,isDaily}=shared;const c=document.createEl
   const row=hist.slice(-13),bw=54,end=shared.alive?[]:[0],tw=(row.length+end.length)*bw,x0=540-tw/2;[...row,...end].forEach((r,i)=>{const cx=x0+i*bw+bw/2;rr(x,cx-22,416,44,48,8,r?(r>=10?C.yel:C.pet):C.red);x.fillStyle=r>=10?C.pet:C.cream;x.font='italic 700 29px Fraunces';if(r)x.fillText(r,cx-2,450);else{line(x,[[cx-9,431],[cx+9,449]],C.cream,5);line(x,[[cx+9,431],[cx-9,449]],C.cream,5)}});
   if(shared.best){x.save();x.translate(872,92);x.rotate(.09);x.shadowColor='rgba(30,12,0,.3)';x.shadowBlur=14;x.shadowOffsetY=5;rr(x,-128,-34,256,68,34,C.yel);x.shadowColor='transparent';pip(x,-92,0,15,C.pet);x.fillStyle=C.pet;x.font='700 34px "DM Sans"';x.fillText('Best climb',18,12);x.restore()}     // only when it beat an earlier best
   x.shadowColor='rgba(30,12,0,.35)';x.shadowBlur=20;x.shadowOffsetY=8;x.font='700 42px "DM Sans"';const dw=x.measureText(dareLine(n)).width+110;rr(x,540-dw/2,1214,dw,86,43,C.red);x.shadowColor='transparent';x.fillStyle='#fff';x.fillText(dareLine(n),540,1271);
-  return new Promise(r=>c.toBlob(r,'image/png'))}
+  window.Board?.card(x,shared);return new Promise(r=>c.toBlob(r,'image/png'))}
 $('sharebtn').onclick=()=>openShare({n,pts,hist,isDaily,x:H.x,best:newBest,day:dayKey});
 async function openShare(r){shared=r;$('note').textContent=r.isDaily&&!r.alive?`Fresh shelves at ${nextAt()}.`:'';track('share-open');shot=await card();if($('shot').src)URL.revokeObjectURL($('shot').src);$('shot').src=URL.createObjectURL(shot);$('share').hidden=false}
 $('close').onclick=()=>$('share').hidden=true;$('share').onclick=e=>{if(e.target===$('share'))$('share').hidden=true};
@@ -594,4 +594,186 @@ boot();
 // how it works, and the way to the app
 $('info').onclick=()=>{$('about').hidden=false;track('info')};$('aclose').onclick=()=>$('about').hidden=true;$('about').onclick=e=>{if(e.target===$('about'))$('about').hidden=true};
 document.querySelectorAll('a.app').forEach(a=>a.addEventListener('click',()=>track('app-click')));
+// ---------------------------------------------------------------- the global top shelf (added by top-shelf-board/tools/board.mjs)
+const BOARD_API="https://top-shelf-board.robthomasapps.workers.dev",BOARD_GAME="0bd02eb8ef5e";
+// The global top shelf on the web daily: one board a day, shared by everyone who plays.
+// tools/board.mjs puts this at the end of the built game.js, inside the game's own block, and writes in the calls the game makes here:
+//   Board.begin(day)  a daily climb starts        Board.note(typed, entry)  an answer was judged (entry null = miss or clock)
+//   Board.keep()      the game saved its progress Board.over()              the results are showing
+//   Board.tab()       the game switched to one of its own tabs              Board.card(ctx, shared)  the share card is being drawn
+// It sends what was typed, never a score: the server replays the answers and works out the shelf and points itself.
+// Nothing here can break the climb: every call is wrapped, and with the server away the page is just the page it was.
+(()=>{
+const API=BOARD_API.replace(/\/$/,''),GAME=BOARD_GAME;
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const ord=k=>k+(k%100>10&&k%100<14?'th':['th','st','nd','rd'][k%10]||'th');
+const num=v=>v.toLocaleString('en-US');
+const safe=f=>(...a)=>{try{return f(...a)}catch(e){console.warn('board',e)}};
+const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+
+// ---------------------------------------------------------------- talking to the server
+async function api(method,path,body){
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),9000);
+  try{const r=await fetch(API+path,{method,signal:stop.signal,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
+    let j={};try{j=await r.json()}catch{}return{status:r.status,ok:r.ok,body:j}}
+  catch{return{status:0,ok:false,body:{}}}finally{clearTimeout(timer)}}
+
+// ---------------------------------------------------------------- the climb being played
+// Kept on this device next to the game's own saved daily: {day,key,token,from,events,sent,dead,me}.
+// key is a random number made for this one climb. It says nothing about the player or the device.
+let rec=store.get('board',null),pend=[],t0=0,asking=false;
+const put=()=>store.set('board',rec);
+const today=()=>dayNo();
+if(rec&&rec.day<today()-1){rec=null;store.set('board',null)}
+
+function begin(day){
+  rec={day,key:hex(16),token:null,from:0,events:[],sent:false,dead:false,me:null};pend=[];t0=Date.now();put();stamp()}
+// The server's start stamp. If it can't be had now it is asked for again at the next shelf, noting how far the climb had got.
+async function stamp(){
+  if(!rec||rec.token||asking||rec.sent)return;asking=true;const mine=rec;
+  const r=await api('POST','/v1/climbs/start',{day:mine.day,key:mine.key});asking=false;
+  if(r.ok&&r.body.token&&rec===mine&&!mine.sent){mine.token=r.body.token;mine.from=mine.events.length+pend.length;put()}
+  else if(r.status===409)mine.dead=true}                         // the wrong day, by this device's clock or because the day has since closed: no board for this climb
+function note(typed,entry){if(rec&&!rec.sent)pend.push({t:typed,e:entry,ms:Date.now()-t0})}
+function keep(){if(!rec||rec.sent)return;rec.events.push(...pend);pend=[];put();stamp()}
+function over(){keep();showSpot();send()}
+
+let tries=0;
+async function send(){
+  const mine=rec;if(!mine||mine.sent||mine.dead||send.busy)return;send.busy=true;
+  if(!mine.token){await stamp();if(mine.dead){send.busy=false;delete mine.events;put();return}}     // the server was out of reach all climb long: stamp it now, marked as late
+  const r=await api('POST','/v1/climbs',{day:mine.day,key:mine.key,token:mine.token,from:mine.from,game:GAME,client:'web',events:mine.events});send.busy=false;
+  if(rec!==mine)return;
+  if(r.ok){mine.sent=true;mine.me=r.body;delete mine.events;put();showSpot();showPlate();if(mine.me.canName&&!$('over').hidden)setTimeout(safe(openClaim),900);return}
+  if(r.status===0||r.status>=500||r.status===429){if(++tries<=3)setTimeout(send,[0,2500,9000,30000][tries]);return}   // the network or the server: try again, and at the next visit
+  mine.dead=true;delete mine.events;put()}                         // the day has closed, or this page is too old: let it go
+
+const me=()=>rec&&rec.day===today()&&rec.sent&&rec.me&&!rec.me.held?rec.me:null;
+const played=()=>!!(daily&&daily.day===today());
+
+// ---------------------------------------------------------------- the result: where this climb stands in the world
+function showSpot(){
+  const m=me();if(!m||!m.rank||!m.n||$('over').hidden)return;
+  const s=$('spot');s.hidden=false;s.classList.remove('best');s.classList.add('world');$('sn').textContent=ord(m.rank);
+  s.querySelector('small').textContent='in the world ›';s.setAttribute('aria-label',`${ord(m.rank)} in the world today. See the global top shelf`);
+  $('sheet').querySelector('.res').classList.add('three');s.onclick=()=>openGlobal();
+  $('live').textContent=`${ord(m.rank)} in the world today.`}
+
+// ---------------------------------------------------------------- the board
+let box,data=null,loading=false,failed=false,tick=0;
+function build(){
+  if(box)return;const seg=$('seg');
+  seg.prepend(el('button',{id:'tglobal',textContent:'Global',onclick:()=>gtab()}));$('tboard').textContent='Yours';
+  $('tiers').firstElementChild.prepend(el('p',{id:'gday'}));
+  box=el('div',{id:'gboard',hidden:true});$('board').before(box);
+}
+function gtab(){
+  build();for(const[id,on]of[['tglobal',true],['tboard',false],['tranks',false]])$(id).setAttribute('aria-pressed',on);
+  $('board').hidden=$('rankbox').hidden=true;box.hidden=false;$('tiers').classList.add('global');
+  $('tiers').querySelector('h2').textContent='Global top shelf';$('gday').textContent='Daily climb · '+dayName();
+  draw();load();clearInterval(tick);tick=setInterval(()=>{if($('tiers').hidden||box.hidden)clearInterval(tick);else draw()},30000)}
+function tab(){if(!box)return;box.hidden=true;$('tglobal').setAttribute('aria-pressed',false);$('tiers').classList.remove('global');$('tiers').querySelector('h2').textContent='Your top shelf'}
+function openGlobal(){build();openBoard();gtab();$('tiers').firstElementChild.scrollTop=0}
+
+async function load(){
+  if(loading)return;loading=true;failed=false;const m=me(),day=today();
+  const r=await api('GET',`/v1/board?day=${day}${m?'&id='+m.id:''}`);loading=false;
+  if(r.ok&&Array.isArray(r.body.top)){data=r.body;if(m&&data.me){rec.me=data.me;put();showPlate()}}else failed=true;
+  if(box&&!box.hidden)draw()}
+
+const plate=n=>el('span',{className:'gp'},el('i'),el('span',{textContent:n}),el('i'));
+function row(place,c,mine,lone){
+  const r=el(mine&&c.canName?'button':'div',{className:'grow'+(mine?' me':'')+(lone?' lone':'')+(c?'':' open')});r.append(plate(place));
+  if(!c){r.append(el('span',{className:'gn',textContent:'Open'}));return r}
+  const name=mine?(c.name||'You'):(c.name||'Anonymous');
+  r.append(el('span',{className:'gn'+(c.name||mine?'':' anon')},el('span',{textContent:name+(mine&&c.canName?' ›':'')}),...(place===1&&!lone?[el('i',{className:'star'})]:[])),
+    el('b',{textContent:'Shelf '+c.n}),el('strong',{},num(c.pts)+' ',el('small',{textContent:'pts'})));
+  if(mine&&c.canName){r.setAttribute('aria-label','You are '+ord(place)+'. Add your name');r.onclick=()=>openClaim()}
+  return r}
+const left=at=>{const m=Math.max(0,Math.round((at-Date.now())/6e4)),h=Math.floor(m/60);return h?`${h}h ${m%60}m`:`${m}m`};
+function draw(){
+  if(!box)return;const m=me(),day=today();
+  if(data&&data.day!==day)data=null;
+  if(!data){box.replaceChildren(...Array.from({length:10},(_,i)=>row(i+1,null)),
+    failed?el('p',{className:'gfoot'},'The board didn’t load. ',el('button',{className:'glink',textContent:'Try again',onclick:()=>{failed=false;draw();load()}})):el('p',{className:'gfoot',textContent:'Loading today’s top shelf…'}),foot());
+    box.classList.toggle('wait',!failed);return}
+  box.classList.remove('wait');const top=data.top,mineIn=m&&top.some(t=>t.me),rows=Array.from({length:10},(_,i)=>top[i]?row(i+1,top[i].me&&m?{...top[i],canName:m.canName}:top[i],!!top[i].me):row(i+1,null));
+  if(m&&!mineIn&&m.rank)rows.push(row(m.rank,{n:m.n,pts:m.pts},true,true));
+  let line;const tenth=top[9];
+  if(m&&!mineIn&&tenth&&m.n>0){const ds=tenth.n-m.n,dp=tenth.pts-m.pts;line=ds>0?`${ds} ${ds===1?'shelf':'shelves'} off the top 10`:`${num(Math.max(dp,10))} points off the top 10`}
+  else if(top.length<10)line=top.length?`${10-top.length} ${top.length===9?'spot':'spots'} open`:'Nobody’s up here yet';
+  else line=`${num(data.total)} climbers today`;
+  box.replaceChildren(...rows,el('p',{className:'gfoot',textContent:`${line} · resets in ${left(data.resetsAt)}`}),foot())}
+// Share once today's climb is played, the red Daily climb button before it. Both are the start screen's own button.
+function foot(){
+  const done=played(),go=el('button',{className:'big'+(done?'':' red'),onclick:()=>{$('tiers').hidden=true;$('daily').click()}},el('i'),el('span',{textContent:done?'Share':'Daily climb'}),el('i'));
+  const shut=el('button',{className:'alt',textContent:'Done',onclick:()=>{$('tiers').hidden=true}});
+  return el('div',{className:'gtwo'},...(done||phase==='title'?[go]:[]),shut)}
+
+// ---------------------------------------------------------------- the way in, on the start screen
+let plateBtn;
+function showPlate(){
+  if(!plateBtn){plateBtn=el('button',{id:'gplate',onclick:()=>openGlobal()},el('i'),el('span'),el('i'));$('sign').append(plateBtn)}
+  const m=me();plateBtn.children[1].textContent=m&&m.rank&&m.rank<=10&&m.n?`${ord(m.rank)} in the world ›`:'Global top shelf ›';
+  plateBtn.setAttribute('aria-label',m&&m.rank&&m.rank<=10&&m.n?`You are ${ord(m.rank)} in the world today. See the global top shelf`:'See the global top shelf')}
+
+// ---------------------------------------------------------------- a name, for a climb that made the ten
+let claim;
+function openClaim(){
+  const m=me();if(!m||!m.canName)return;
+  if(!claim){
+    const stage=el('canvas',{width:966,height:465}),input=el('input',{id:'gname',type:'text',maxLength:12,placeholder:'3 to 12 letters',autocomplete:'off',autocapitalize:'off',spellcheck:false,enterKeyHint:'done'});
+    input.setAttribute('autocorrect','off');input.setAttribute('aria-describedby','ghint');
+    claim=el('div',{id:'claim',hidden:true},el('form',{noValidate:true},stage,el('p',{id:'cday'}),el('h2',{id:'crank'}),
+      el('label',{htmlFor:'gname',textContent:'Your name on the global top shelf'}),input,el('p',{id:'ghint'}),
+      el('button',{className:'big red',type:'submit'},el('i'),el('span',{textContent:'Take my spot'}),el('i')),
+      el('button',{id:'cskip',type:'button',textContent:'Not today',onclick:()=>{claim.hidden=true}})));
+    claim.setAttribute('role','dialog');claim.setAttribute('aria-label','You made the global top shelf');document.body.append(claim);
+    claim.addEventListener('click',e=>{if(e.target===claim)claim.hidden=true});
+    claim.firstElementChild.addEventListener('submit',e=>{e.preventDefault();take()});
+    input.addEventListener('input',()=>hint())}
+  $('cday').textContent='Daily climb · '+dayName();$('crank').textContent=ord(m.rank)+' in the world';
+  $('gname').value=store.get('name','')||'';hint();claim.hidden=false;paintStage(claim.querySelector('canvas'));
+  $('live').textContent=`You are ${ord(m.rank)} in the world today. Choose a name for the global top shelf.`}
+function hint(text,bad){const h=$('ghint');h.textContent=text||'Everyone playing today will see it.';h.classList.toggle('bad',!!bad)}
+const NAME=/^\p{Script=Latin}[\p{Script=Latin}\p{Nd}_]*$/u;
+async function take(){
+  const m=me(),name=$('gname').value.trim(),btn=claim.querySelector('.big');if(!m||btn.disabled)return;
+  if([...name].length<3||[...name].length>12||!NAME.test(name)||/__|_$/.test(name)){hint('3 to 12 letters or numbers, starting with a letter.',true);$('gname').focus();return}
+  btn.disabled=true;const r=await api('POST',`/v1/climbs/${m.id}/name`,{key:rec.key,name});btn.disabled=false;
+  if(r.ok){rec.me=r.body;put();store.set('name',name);claim.hidden=true;data=null;openGlobal();return}
+  if(r.status===409&&r.body.error==='not-in-the-ten'){rec.me={...m,canName:false};put();claim.hidden=true;data=null;openGlobal();return}   // overtaken while typing
+  hint(r.status===422?'That name isn’t available. Try another.':r.status===400?'3 to 12 letters or numbers, starting with a letter.':r.status===429?'Too many tries from here today.':'That didn’t go through. Try again.',true);$('gname').focus()}
+// The card himself, cheering on the shelf he reached: the same picture the share card is made from, cropped around him.
+function paintStage(c){
+  const x=c.getContext('2d'),n=daily?.n||0,was=shared;x.setTransform(1,0,0,1,0,0);
+  try{shared={...daily,isDaily:true};                             // the game's painter reads where he stood from the result being shared
+    const big=el('canvas',{width:1080,height:1350}),bx=big.getContext('2d'),k={y:Y(n),z:2.77,ay:1050,shake:0},sj=[...jig];
+    jig.clear();paint(bx,1080,1350,1,k,n);sj.forEach(([a,b])=>jig.set(a,b));wall=null;
+    const gx=540+((daily?.x??SPOT)-195)*k.z,w=900,h=w*c.height/c.width,l=Math.max(0,Math.min(1080-w,gx-w/2));
+    x.drawImage(big,l,1098-h,w,h,0,0,c.width,c.height)}
+  catch(e){console.warn('board stage',e);x.fillStyle='#F8BC27';x.fillRect(0,0,c.width,c.height)}
+  finally{shared=was}}
+
+// While the name sheet is up the keyboard belongs to it, not to the game.
+addEventListener('keydown',e=>{if(!claim||claim.hidden)return;e.stopPropagation();if(e.key==='Escape')claim.hidden=true},true);
+
+// ---------------------------------------------------------------- the share card: a gold line for a climb in the ten
+function card(x,shared){
+  const m=me();if(!m||!shared.isDaily||shared.alive||shared.day!==rec.day||!m.rank||m.rank>10||!m.n)return;
+  const text=`${ord(m.rank)} in the world today`;x.save();x.setTransform(1,0,0,1,0,0);x.textAlign='center';x.font='700 44px "DM Sans"';
+  const w=x.measureText(text).width+150,y=1086,h=92,l=540-w/2;
+  const pill=(px,py,pw,ph,col)=>{x.beginPath();x.roundRect(px,py,pw,ph,ph/2);x.fillStyle=col;x.fill()};
+  x.shadowColor='rgba(30,12,0,.35)';x.shadowBlur=20;x.shadowOffsetY=8;pill(l-12,y-12,w+24,h+24,'#F1D27F');x.shadowColor='transparent';pill(l,y,w,h,'#F8BC27');
+  x.fillStyle='#064844';x.fillText(text,540,y+61);
+  const star=cx=>{x.save();x.translate(cx-17,y+h/2-17);x.scale(34/13,34/13);x.fill(new Path2D('M6.5 0Q7.6 5.4 13 6.5Q7.6 7.6 6.5 13Q5.4 7.6 0 6.5Q5.4 5.4 6.5 0Z'));x.restore()};star(l+44);star(l+w-44);x.restore()}
+
+// ---------------------------------------------------------------- go
+window.Board={begin:safe(begin),note:safe(note),keep:safe(keep),over:safe(over),tab:safe(tab),card:safe(card),open:safe(openGlobal),
+  // for the share text: {rank,total,beats,name} of today's climb once the server has scored it, else null
+  standing:()=>{const m=me();return m&&m.rank?{rank:m.rank,total:m.total,beats:m.beats,name:m.name}:null}};
+safe(()=>{build();showPlate();
+  if(rec&&!rec.sent&&!rec.dead&&played()&&daily.day===rec.day&&rec.events)send();     // a climb left halfway, or one that didn't get through last time
+  else if(me())load()})();
+})();
 }
