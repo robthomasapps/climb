@@ -554,22 +554,32 @@ const SITE=document.querySelector('link[rel=canonical]')?.href||location.href.sp
 const MARK=r=>r>10?'':r===10?'⭐':'🔟';
 const shareText=()=>{const{n,pts,hist,isDaily}=shared;return `Top Shelf${isDaily?` #${(shared.day??dayNo())+1}`:''} 🃏 ${n?`Shelf ${n}`:'Ground floor'} · ${pts.toLocaleString('en-US')} pts\n${hist.map(MARK).join('')}${shared.alive?'':'❌'}\n${shared.best?'🏆 New best climb\n':''}${LINK}`;}
 let shot=null;
-async function card(){const{n,pts,hist,isDaily}=shared;const c=document.createElement('canvas'),w=1080,h=1350;c.width=w;c.height=h;const x=c.getContext('2d');
+async function card(){const{n,pts,hist,isDaily,place}=shared;const c=document.createElement('canvas'),w=1080,h=1350;c.width=w;c.height=h;const x=c.getContext('2d');
   const k={y:Y(n),z:2.77,ay:1050,shake:0},sj=[...jig];jig.clear();paint(x,w,h,1,k,n);sj.forEach(([a,b])=>jig.set(a,b));wall=null;
-  if(n>=10){x.setTransform(1,0,0,1,0,0);const r=rng(n*31+pts),gx=540+((shared.x??SPOT)-195)*k.z,cols=[C.yel,C.red,C.sage,C.cream,C.pet,C.yel];     // Top Shelf and above gets confetti
+  const px=540+(clamp(shared.x??SPOT,...roam(n))-195)*k.z;
+  if(n>=10){x.setTransform(1,0,0,1,0,0);const r=rng(n*31+pts),gx=px,cols=[C.yel,C.red,C.sage,C.cream,C.pet,C.yel];
     for(let i=0;i<70;i++){const px=60+r()*960,py=520+r()*640,sz=9+r()*13,rot=r()*TAU,col=cols[r()*cols.length|0];if(Math.abs(px-gx)<120&&py>640&&py<1060)continue;x.globalAlpha=.95;pip(x,px,py,sz,col,rot)}x.globalAlpha=1}
-  x.setTransform(1,0,0,1,0,0);x.shadowColor='rgba(30,12,0,.35)';x.shadowBlur=30;x.shadowOffsetY=10;rr(x,72,66,936,430,44,C.cream);x.shadowColor='transparent';
+  x.setTransform(1,0,0,1,0,0);
+  const tall=place?430:346,shade=(b,y,f)=>{x.shadowColor='rgba(30,12,0,.35)';x.shadowBlur=b;x.shadowOffsetY=y;f();x.shadowColor='transparent';x.shadowBlur=0;x.shadowOffsetY=0};
+  shade(30,10,()=>rr(x,72,66,936,tall,44,C.cream));
   x.save();x.translate(540,134);x.scale(.5,.5);x.translate(-363,-305);x.fillStyle=C.pet;x.fill(WORDMARK,'evenodd');x.restore();
   x.textAlign='center';x.fillStyle=C.red;x.font='italic 700 38px Fraunces';x.fillText(isDaily?`Daily Climb, ${dayName(shared.day)}`:'The Climb',540,214);
-  // shelf and points, the same size either side of a rule
   x.fillStyle='rgba(6,72,68,.22)';x.fillRect(538.5,250,3,132);
   [[n,n?'shelf':'shelves',318,C.pet],[pts.toLocaleString('en-US'),'points',762,C.red]].forEach(([v,l,cx,col])=>{x.fillStyle=col;x.font='700 128px Fraunces';x.fillText(v,cx,340);x.fillStyle=C.pet;x.font='700 34px "DM Sans"';x.fillText(l,cx,384)});
-  const row=hist.slice(-13),bw=54,end=shared.alive?[]:[0],tw=(row.length+end.length)*bw,x0=540-tw/2;[...row,...end].forEach((r,i)=>{const cx=x0+i*bw+bw/2;rr(x,cx-22,416,44,48,8,r?(r>=10?C.yel:C.pet):C.red);x.fillStyle=r>=10?C.pet:C.cream;x.font='italic 700 29px Fraunces';if(r)x.fillText(r,cx-2,450);else{line(x,[[cx-9,431],[cx+9,449]],C.cream,5);line(x,[[cx+9,431],[cx-9,449]],C.cream,5)}});
-  if(shared.best){x.save();x.translate(872,92);x.rotate(.09);x.shadowColor='rgba(30,12,0,.3)';x.shadowBlur=14;x.shadowOffsetY=5;rr(x,-128,-34,256,68,34,C.yel);x.shadowColor='transparent';pip(x,-92,0,15,C.pet);x.fillStyle=C.pet;x.font='700 34px "DM Sans"';x.fillText('Best climb',18,12);x.restore()}     // only when it beat an earlier best
-  x.shadowColor='rgba(30,12,0,.35)';x.shadowBlur=20;x.shadowOffsetY=8;x.font='700 42px "DM Sans"';const dw=x.measureText(dareLine(n)).width+110;rr(x,540-dw/2,1214,dw,86,43,C.red);x.shadowColor='transparent';x.fillStyle='#fff';x.fillText(dareLine(n),540,1271);
-  window.Board?.card(x,shared);return new Promise(r=>c.toBlob(r,'image/png'))}
+  if(place){const t=`${place}${['th','st','nd','rd'][place<4?place:0]} in the world today`;x.font='700 38px "DM Sans"';const pw=x.measureText(t).width+128;rr(x,540-pw/2,409,pw,64,32,C.yel);x.fillStyle=C.pet;x.fillText(t,540,454);for(const d of[-1,1])pip(x,540+d*(pw/2-36),441,14,C.pet)}
+  // the climb itself: a little bookcase of its own, a shelf for each answer, the first at the bottom
+  const all=hist.filter(r=>r<=10),max=shared.alive?14:13,cut=all.length>max?all.length-max+1:0,rows=[...all.slice(cut),...(shared.alive?[]:[0])],m=rows.length+(cut?1:0);
+  if(rows.length>1||shared.alive){const pad=12,top=66+tall+22,room=1300-top-2*pad,p=Math.min(92,room/m),s=Math.min(70,p-14),bw=s+36,cx=px>=540?72+bw/2:1008-bw/2,bh=p*m+2*pad,y0=1300-pad;
+  shade(20,8,()=>rr(x,cx-bw/2,1300-bh,bw,bh,22,C.cream));
+  if(cut){x.fillStyle=C.pet;x.font=`700 ${s*.66}px "DM Sans"`;x.fillText('+'+cut,cx,y0-p/2+s*.22)}
+  rows.forEach((r,i)=>{const b=y0-(i+(cut?1:0))*p,t=b-8-s;if(r){x.save();x.beginPath();x.roundRect(cx-bw/2,1300-bh,bw,bh,22);x.clip();x.fillStyle='#8A5230';x.fillRect(cx-bw/2,b-7,bw,7);x.restore()}
+    rr(x,cx-s/2,t-(r?0:-4),s,s,s*.18,r?(r===10?C.yel:C.pet):C.red);x.fillStyle=r===10?C.pet:C.cream;x.font=`italic 700 ${s*.62}px Fraunces`;const my=t+s/2;if(r)x.fillText(r,r===10?cx:cx-s*.03,my+s*.21);else{const q=s*.2,yy=my+4;line(x,[[cx-q,yy-q],[cx+q,yy+q]],C.cream,s*.11);line(x,[[cx+q,yy-q],[cx-q,yy+q]],C.cream,s*.11)}});}
+  if(shared.best){x.save();x.translate(872,92);x.rotate(.09);x.shadowColor='rgba(30,12,0,.3)';x.shadowBlur=14;x.shadowOffsetY=5;rr(x,-128,-34,256,68,34,C.yel);x.shadowColor='transparent';pip(x,-92,0,15,C.pet);x.fillStyle=C.pet;x.font='700 34px "DM Sans"';x.fillText('Best climb',18,12);x.restore()}
+  x.font='700 42px "DM Sans"';const dw=x.measureText(dareLine(n)).width+110;shade(20,8,()=>rr(x,540-dw/2,1214,dw,86,43,C.red));x.fillStyle='#fff';x.font='700 42px "DM Sans"';x.fillText(dareLine(n),540,1271);
+  return new Promise(r=>c.toBlob(r,'image/png'))}
 $('sharebtn').onclick=()=>openShare({n,pts,hist,isDaily,x:H.x,best:newBest,day:dayKey});
-async function openShare(r){shared=r;$('note').textContent=r.isDaily&&!r.alive?`Fresh shelves at ${nextAt()}.`:'';track('share-open');shot=await card();if($('shot').src)URL.revokeObjectURL($('shot').src);$('shot').src=URL.createObjectURL(shot);$('share').hidden=false}
+const worldRank=r=>{const k=r.isDaily&&!r.alive&&r.n&&(r.day??dayNo())===dayNo()?window.Board?.standing()?.rank:0;return k>=1&&k<=10?k:0};
+async function openShare(r){shared=r;r.place=worldRank(r);$('note').textContent=r.isDaily&&!r.alive?`Fresh shelves at ${nextAt()}.`:'';track('share-open');shot=await card();if($('shot').src)URL.revokeObjectURL($('shot').src);$('shot').src=URL.createObjectURL(shot);$('share').hidden=false}
 $('close').onclick=()=>$('share').hidden=true;$('share').onclick=e=>{if(e.target===$('share'))$('share').hidden=true};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText());track('share-copy');$('note').textContent='Copied. Now paste it to someone who thinks they’re clever.'}catch{$('note').textContent='Copying was blocked here. Press and hold the picture instead.'}};
 // Some apps drop the words when a picture comes with them, so the link rides in the words and never on its own.
@@ -600,7 +610,8 @@ const BOARD_API="https://top-shelf-board.robthomasapps.workers.dev",BOARD_GAME="
 // tools/board.mjs puts this at the end of the built game.js, inside the game's own block, and writes in the calls the game makes here:
 //   Board.begin(day)  a daily climb starts        Board.note(typed, entry)  an answer was judged (entry null = miss or clock)
 //   Board.keep()      the game saved its progress Board.over()              the results are showing
-//   Board.tab()       the game switched to one of its own tabs              Board.card(ctx, shared)  the share card is being drawn
+//   Board.tab()       the game switched to one of its own tabs
+// The game itself asks Board.standing() for the world rank when it draws the share card (since 29 December 2026).
 // It sends what was typed, never a score: the server replays the answers and works out the shelf and points itself.
 // Nothing here can break the climb: every call is wrapped, and with the server away the page is just the page it was.
 (()=>{
@@ -758,19 +769,9 @@ function paintStage(c){
 // While the name sheet is up the keyboard belongs to it, not to the game.
 addEventListener('keydown',e=>{if(!claim||claim.hidden)return;e.stopPropagation();if(e.key==='Escape')claim.hidden=true},true);
 
-// ---------------------------------------------------------------- the share card: a gold line for a climb in the ten
-function card(x,shared){
-  const m=me();if(!m||!shared.isDaily||shared.alive||shared.day!==rec.day||!m.rank||m.rank>10||!m.n)return;
-  const text=`${ord(m.rank)} in the world today`;x.save();x.setTransform(1,0,0,1,0,0);x.textAlign='center';x.font='700 44px "DM Sans"';
-  const w=x.measureText(text).width+150,y=1086,h=92,l=540-w/2;
-  const pill=(px,py,pw,ph,col)=>{x.beginPath();x.roundRect(px,py,pw,ph,ph/2);x.fillStyle=col;x.fill()};
-  x.shadowColor='rgba(30,12,0,.35)';x.shadowBlur=20;x.shadowOffsetY=8;pill(l-12,y-12,w+24,h+24,'#F1D27F');x.shadowColor='transparent';pill(l,y,w,h,'#F8BC27');
-  x.fillStyle='#064844';x.fillText(text,540,y+61);
-  const star=cx=>{x.save();x.translate(cx-17,y+h/2-17);x.scale(34/13,34/13);x.fill(new Path2D('M6.5 0Q7.6 5.4 13 6.5Q7.6 7.6 6.5 13Q5.4 7.6 0 6.5Q5.4 5.4 6.5 0Z'));x.restore()};star(l+44);star(l+w-44);x.restore()}
-
 // ---------------------------------------------------------------- go
-window.Board={begin:safe(begin),note:safe(note),keep:safe(keep),over:safe(over),tab:safe(tab),card:safe(card),open:safe(openGlobal),
-  // for the share text: {rank,total,beats,name} of today's climb once the server has scored it, else null
+window.Board={begin:safe(begin),note:safe(note),keep:safe(keep),over:safe(over),tab:safe(tab),open:safe(openGlobal),
+  // for the share card: {rank,total,beats,name} of today's climb once the server has scored it, else null
   standing:()=>{const m=me();return m&&m.rank?{rank:m.rank,total:m.total,beats:m.beats,name:m.name}:null}};
 safe(()=>{build();showPlate();
   if(rec&&!rec.sent&&!rec.dead&&played()&&daily.day===rec.day&&rec.events)send();     // a climb left halfway, or one that didn't get through last time
